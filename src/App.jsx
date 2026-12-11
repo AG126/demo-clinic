@@ -12,7 +12,7 @@ const today = () => new Date().toLocaleDateString("en-IN");
 
 function rxText(p, rx) {
   const lines = rx.meds.filter(m => m.name).map((m, i) => `${i + 1}. ${m.name} – ${m.freq} for ${m.days} days`);
-  return `*${clinic.name}*\n${clinic.info}\n\nDate: ${rx.date}\nPatient: ${p.name} (${p.age} yrs)\n\n*Prescription*\n${lines.join("\n")}\n\nAdvice: ${rx.notes || "-"}\n\nGet well soon!`;
+  return `*${clinic.name}*\n${clinic.info}\n\nDate: ${rx.date}\nPatient: ${p.name} (${p.age} yrs)\n\n*Prescription*\n${lines.join("\n")}\n\nAdvice: ${rx.notes || "-"}${rx.fee ? `\n\nConsultation fee: ₹${rx.fee}` : ""}\n\nGet well soon!`;
 }
 const waLink = (p, rx) => `https://wa.me/91${p.phone}?text=${encodeURIComponent(rxText(p, rx))}`;
 
@@ -21,7 +21,7 @@ function Patients({ patients, setPatients, openRx }) {
   const [f, setF] = useState({ name: "", age: "", phone: "", allergy: "" });
   const add = () => {
     if (!f.name || !f.phone) return;
-    setPatients([...patients, { ...f, id: Date.now(), allergy: f.allergy || "None" }]);
+    setPatients([{ ...f, id: Date.now(), allergy: f.allergy || "None" }, ...patients]);
     setF({ name: "", age: "", phone: "", allergy: "" });
   };
   const list = patients.filter(p => (p.name + p.phone).toLowerCase().includes(q.toLowerCase()));
@@ -50,12 +50,13 @@ function Compose({ patients, pid, setPid, onSave }) {
   const blank = { name: "", freq: "1-0-1", days: 5 };
   const [meds, setMeds] = useState([{ ...blank }]);
   const [notes, setNotes] = useState("");
+  const [fee, setFee] = useState("");
   const p = patients.find(x => x.id === Number(pid));
   const upd = (i, k, v) => setMeds(meds.map((m, j) => j === i ? { ...m, [k]: v } : m));
   const save = () => {
     if (!p || !meds.some(m => m.name)) return;
-    onSave({ id: Date.now(), pid: p.id, date: today(), meds, notes });
-    setMeds([{ ...blank }]); setNotes("");
+    onSave({ id: Date.now(), pid: p.id, date: today(), meds, notes, fee });
+    setMeds([{ ...blank }]); setNotes(""); setFee("");
   };
   return (<div className="card"><h2>New prescription</h2>
     <label>Patient</label>
@@ -75,6 +76,8 @@ function Compose({ patients, pid, setPid, onSave }) {
     <button onClick={() => setMeds([...meds, { ...blank }])}>+ Add medicine</button>
     <div style={{ marginTop: 10 }}><label>Advice / notes</label>
       <textarea rows="2" value={notes} onChange={e => setNotes(e.target.value)} placeholder="e.g. Drink plenty of water, review after 5 days" /></div>
+    <div style={{ marginTop: 10, maxWidth: 260 }}><label>Doctor’s fee (₹) – optional</label>
+      <input type="number" min="0" value={fee} onChange={e => setFee(e.target.value)} placeholder="Leave empty to skip" /></div>
     <div className="actions"><button className="primary" onClick={save}>Save prescription</button></div>
   </div>);
 }
@@ -86,6 +89,7 @@ function RxCard({ p, rx }) {
     <div><strong>{p.name}</strong> <span className="sub">{p.age} yrs · {rx.date}</span></div>
     <ol>{rx.meds.filter(m => m.name).map((m, i) => <li key={i}>{m.name} — {m.freq} for {m.days} days</li>)}</ol>
     {rx.notes && <div className="sub">Advice: {rx.notes}</div>}
+    {rx.fee ? <div style={{ marginTop: 6 }}><strong>Consultation fee: ₹{rx.fee}</strong></div> : null}
     <div className="actions"><a className="btn wa" href={waLink(p, rx)} target="_blank" rel="noopener">Send on WhatsApp</a></div>
   </div>);
 }
@@ -126,7 +130,18 @@ function App() {
     </nav>
     {tab === "patients" && <Patients patients={patients} setPatients={setPatients} openRx={openRx} />}
     {tab === "rx" && <div><Compose patients={patients} pid={pid} setPid={setPid} onSave={save} />
-      {lastP && <div className="card"><h2>Saved ✓ Send to patient</h2><RxCard p={lastP} rx={last} /></div>}</div>}
+      </div>}
+    {lastP && <div className="overlay" onClick={() => setLast(null)}>
+      <div className="modal" onClick={e => e.stopPropagation()}>
+        <h2>Prescription saved ✓</h2>
+        <p className="note" style={{ marginTop: 0 }}>It is saved in History. Send it to the patient on WhatsApp now:</p>
+        <RxCard p={lastP} rx={last} />
+        <div className="actions">
+          <button onClick={() => { setLast(null); setTab("history"); }}>View history</button>
+          <button onClick={() => setLast(null)}>Close</button>
+        </div>
+      </div>
+    </div>}
     {tab === "history" && <History patients={patients} rxs={rxs} />}
     <p className="note">Data is saved in this browser (local storage) and stays after reload. Clearing browser data erases it. The real version stores records securely on a server with login.{" "}
       <button onClick={() => { if (window.confirm("Reset all data to sample data?")) { setPatients(seed); setRxs([]); setLast(null); } }}>Reset data</button></p>

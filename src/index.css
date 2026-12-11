@@ -26,3 +26,5 @@ label{font-size:12px;color:var(--muted);display:block;margin-bottom:2px}
 @media(max-width:600px){.med{grid-template-columns:1fr 1fr}}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .note{font-size:12px;color:var(--muted)}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;padding-top:calc(16px + env(safe-area-inset-top,0px));padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:50}
+.modal{background:var(--bg);border-radius:14px;padding:16px;width:100%;max-width:480px;max-height:100%;overflow-y:auto}
